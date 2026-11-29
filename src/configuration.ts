@@ -56,6 +56,8 @@ export type IAxiosRetryConfig = {
   onRetry?: (error: any) => void;
 };
 
+export const DEFAULT_METHOD_VERSION = '2026-03-30';
+
 export interface IConfigurationOpts {
   apiKey: string;
   env: TEnvironments;
@@ -64,11 +66,13 @@ export interface IConfigurationOpts {
   onResponse?: TOnResponse;
   axiosRetryConfig?: IAxiosRetryConfig;
   baseURL?: string;
+  methodVersion?: string;
 };
 
 export default class Configuration {
   baseURL: string;
   apiKey: string;
+  methodVersion: string;
   httpsAgent?: any;
   onResponse: TOnResponse | null;
   onRequest: TOnRequest | null;
@@ -79,6 +83,7 @@ export default class Configuration {
 
     this.baseURL = opts.baseURL || `https://${opts.env}.methodfi.com`;
     this.apiKey = opts.apiKey;
+    this.methodVersion = opts.methodVersion || DEFAULT_METHOD_VERSION;
     this.httpsAgent = opts.httpsAgent || null;
     this.onRequest = opts.onRequest || null;
     this.onResponse = opts.onResponse || null;
@@ -95,5 +100,8 @@ export default class Configuration {
   private static _validateConfiguration(opts: IConfigurationOpts): void {
     if (!Environments[opts.env]) throw new Error(`Invalid env: ${opts.env}`);
     if (!opts.apiKey) throw new Error(`Invalid apiKey: ${opts.apiKey}`);
+    if (opts.methodVersion !== undefined && (typeof opts.methodVersion !== 'string' || !opts.methodVersion.trim())) {
+      throw new Error(`Invalid methodVersion: ${opts.methodVersion}`);
+    }
   }
 };

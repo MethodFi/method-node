@@ -6,10 +6,14 @@ export const PaymentStatuses = {
   processing: 'processing',
   failed: 'failed',
   sent: 'sent',
+  delivered: 'delivered',
   posted: 'posted',
+  cashed: 'cashed',
   reversed: 'reversed',
+  partially_reversed: 'partially_reversed',
   reversal_required: 'reversal_required',
   reversal_processing: 'reversal_processing',
+  partial_reversal_processing: 'partial_reversal_processing',
   settled: 'settled',
 } as const;
 
@@ -29,11 +33,17 @@ export type TPaymentDirectionStatuses = keyof typeof PaymentDirectionStatuses;
 
 export const PaymentFundStatuses = {
   pending: 'pending',
+  pending_consolidation: 'pending_consolidation',
+  transmitting: 'transmitting',
+  transmitted: 'transmitted',
   requested: 'requested',
   clearing: 'clearing',
-  failed: 'failed',
+  pending_clearing: 'pending_clearing',
+  hold: 'hold',
   sent: 'sent',
   posted: 'posted',
+  cashed: 'cashed',
+  failed: 'failed',
   unknown: 'unknown',
 } as const;
 
@@ -98,6 +108,7 @@ export interface IPaymentCreateOpts {
   source: string;
   destination: string;
   description: string;
+  reversal_account?: string;
   metadata?: {};
   fee?: IPaymentFee;
   dry_run?: boolean;

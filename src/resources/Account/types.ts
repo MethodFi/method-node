@@ -14,7 +14,10 @@ import type {
 
 export const AccountTypes = {
   ach: 'ach',
+  wire: 'wire',
   liability: 'liability',
+  clearing: 'clearing',
+  debit_card: 'debit_card',
 } as const;
 
 export type TAccountTypes = keyof typeof AccountTypes;
@@ -22,10 +25,20 @@ export type TAccountTypes = keyof typeof AccountTypes;
 export const AccountStatuses = {
   disabled: 'disabled',
   active: 'active',
+  processing: 'processing',
+  pending_exchange: 'pending_exchange',
   closed: 'closed',
 } as const;
 
 export type TAccountStatuses = keyof typeof AccountStatuses;
+
+export const AccountConsentStatuses = {
+  pending: 'pending',
+  withdrawn: 'withdrawn',
+  approved: 'approved',
+} as const;
+
+export type TAccountConsentStatuses = keyof typeof AccountConsentStatuses;
 
 export const AccountProducts = {
   payment: 'payment',
@@ -873,19 +886,30 @@ export interface IAccountAttributes {
 
 export const PaymentInstrumentTypes = {
   card: 'card',
-  network_token: 'network_token'
+  network_token: 'network_token',
+  inbound_achwire_payment: 'inbound_achwire_payment',
 } as const;
 
 export type TPaymentInstrumentTypes = keyof typeof PaymentInstrumentTypes;
 
 export interface IPaymentInstrumentCreateOpts {
   type: TPaymentInstrumentTypes;
+  inbound_achwire_payment?: {
+    reversal_account?: string;
+  };
+}
+
+export interface IPaymentInstrumentUpdateOpts {
+  inbound_achwire_payment: {
+    reversal_account: string;
+  };
 }
 
 export interface IPaymentInstrumentCard {
   number: string;
-  exp_month: number;
-  exp_year: number;
+  exp_month: number | string;
+  exp_year: number | string;
+  billing_zip_code?: string;
 }
 
 export interface IPaymentInstrumentNetworkToken {
@@ -895,6 +919,7 @@ export interface IPaymentInstrumentNetworkToken {
 export interface IPaymentInstrumentInboundACHWirePayment {
   account_number: string;
   routing_number: string;
+  reversal_account?: string | null;
 }
 
 export interface IAccountPaymentInstrument {
@@ -907,8 +932,8 @@ export interface IAccountPaymentInstrument {
   chargeable: boolean;
   status: TResourceStatus;
   error: IResourceError | null;
-  created_at: Date;
-  updated_at: Date;
+  created_at: Date | string;
+  updated_at: Date | string;
 }
 
 export const AccountLiabilitySubTypes = {
@@ -934,7 +959,7 @@ export interface IAccount {
   id: string;
   holder_id: string;
   status: TAccountStatuses;
-  consent_status?: string | null;
+  consent_status?: TAccountConsentStatuses | null;
   type: TAccountTypes | null;
   ach?: IAccountACH | null;
   liability?: IAccountLiability | null;

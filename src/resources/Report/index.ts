@@ -1,4 +1,4 @@
-import Resource, { IRequestConfig } from '../../resource';
+import Resource, { IRequestConfig, IResourceListOpts } from '../../resource';
 import Configuration, { IResponse } from '../../configuration';
 
 export const ReportTypes = {
@@ -8,12 +8,29 @@ export const ReportTypes = {
   payments_updated_previous: 'payments.updated.previous',
   payments_created_previous_day: 'payments.created.previous_day',
   payments_failed_previous_day: 'payments.failed.previous_day',
+  payments_billpay_transmitted_previous_day: 'payments.billpay_transmitted.previous_day',
+  payments_outstanding_summary_total: 'payments.outstanding_summary.total',
+  payments_outstanding_itemized_total: 'payments.outstanding_itemized.total',
+  payments_outstanding_summary_daily: 'payments.outstanding_summary.daily',
+  payments_outstanding_itemized_daily: 'payments.outstanding_itemized.daily',
+  payments_outstanding_summary_pull_daily: 'payments.outstanding_summary.pull_daily',
+  payments_outstanding_itemized_pull_daily: 'payments.outstanding_itemized.pull_daily',
+  payments_outstanding_summary_push_daily: 'payments.outstanding_summary.push_daily',
+  payments_outstanding_itemized_push_daily: 'payments.outstanding_itemized.push_daily',
+  payments_outstanding_summary_pull_total: 'payments.outstanding_summary.pull_total',
+  payments_outstanding_itemized_pull_total: 'payments.outstanding_itemized.pull_total',
+  payments_outstanding_summary_push_total: 'payments.outstanding_summary.push_total',
+  payments_outstanding_itemized_push_total: 'payments.outstanding_itemized.push_total',
   ach_pull_upcoming: 'ach.pull.upcoming',
   ach_pull_previous: 'ach.pull.previous',
   ach_pull_nightly: 'ach.pull.nightly',
   ach_reversals_nightly: 'ach.reversals.nightly',
+  reversals_push_funded_previous_day: 'reversals.push_funded.previous_day',
+  reversals_pull_funded_previous_day: 'reversals.pull_funded.previous_day',
   entities_created_previous_day: 'entities.created.previous_day',
   reserve_fbo_balance_created_previous_day: 'reserve_fbo_balance.created.previous_day',
+  team_fbo_balance_created_previous_day: 'team_fbo_balance.created.previous_day',
+  team_fbo_bai2_created_previous_day: 'team_fbo_bai2.created.previous_day',
 } as const;
 
 export type TReportTypes = typeof ReportTypes[keyof typeof ReportTypes];
@@ -47,9 +64,23 @@ export interface IReportCreateOpts {
   metadata?: {};
 };
 
+export interface IReportListOpts extends IResourceListOpts {};
+
 export default class Report extends Resource {
   constructor(config: Configuration) {
     super(config.addPath('reports'));
+  }
+
+  /**
+   * Returns a paginated list of Reports associated with your team.
+   * https://docs.methodfi.com/reference/reports/list
+   *
+   * @param opts IReportListOpts
+   * @returns Returns a list of Report objects.
+   */
+
+  async list(opts?: IReportListOpts) {
+    return super._list<IResponse<IReport>, IReportListOpts>(opts);
   }
 
   /**
@@ -74,7 +105,7 @@ export default class Report extends Resource {
    */
 
   async create(opts: IReportCreateOpts, requestConfig?: IRequestConfig) {
-    return super._create<IResponse<IReport>, IReportCreateOpts>(opts, requestConfig);
+    return super._create<IResponse<IReport>, IReportCreateOpts>(opts, undefined, requestConfig);
   }
 
   /**

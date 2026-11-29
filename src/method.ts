@@ -7,6 +7,7 @@ import Event from './resources/Event';
 import Merchant from './resources/Merchant';
 import Payment from './resources/Payment';
 import Report from './resources/Report';
+import ReportSchedule from './resources/ReportSchedule';
 import Webhook from './resources/Webhook';
 import HealthCheck, { IPingResponse } from './resources/HealthCheck';
 import Simulate from './resources/Simulate';
@@ -14,6 +15,8 @@ import Opal from './resources/Opal';
 import ForwardingRequest from './resources/ForwardingRequest';
 import Secret from './resources/Secret';
 import Team from './resources/Team';
+import File from './resources/File';
+import Intent from './resources/Intent';
 import { ManagedAccount } from './resources/ManagedAccount';
 
 export class Method {
@@ -22,9 +25,12 @@ export class Method {
   elements: Element;
   events: Event;
   entities: Entity;
+  files: File;
+  intents: Intent;
   merchants: Merchant;
   payments: Payment;
   reports: Report;
+  reportSchedules: ReportSchedule;
   webhooks: Webhook;
   healthcheck: HealthCheck;
   simulate: Simulate;
@@ -43,9 +49,12 @@ export class Method {
     this.elements = new Element(config);
     this.events = new Event(config);
     this.entities = new Entity(config);
+    this.files = new File(config);
+    this.intents = new Intent(config);
     this.merchants = new Merchant(config);
     this.payments = new Payment(config);
     this.reports = new Report(config);
+    this.reportSchedules = new ReportSchedule(config);
     this.webhooks = new Webhook(config);
     this.healthcheck = new HealthCheck(config);
     this.simulate = new Simulate(config);
