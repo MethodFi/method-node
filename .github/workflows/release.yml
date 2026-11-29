@@ -35,6 +35,9 @@ jobs:
           node --input-type=module -e "import { Method, Environments } from './dist/index.mjs'; new Method({ apiKey: 'sk_test', env: Environments.dev });"
           node -e "const { Method, Environments } = require('./dist/index.js'); new Method({ apiKey: 'sk_test', env: Environments.dev });"
 
+      - name: Verify tag matches package version
+        run: test "${GITHUB_REF_NAME#v}" = "$(node -p "require('./package.json').version")"
+
       - name: NPM pack
         run: npm pack --dry-run
 

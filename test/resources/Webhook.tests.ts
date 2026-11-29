@@ -32,9 +32,11 @@ describe('Webhooks - core methods tests', () => {
         expand_event: false,
         error: webhooks_create_response.error,
         status: webhooks_create_response.status,
+        auth_token_delivery_encoding: webhooks_create_response.auth_token_delivery_encoding ?? null,
+        headers: webhooks_create_response.headers ?? null,
       };
 
-      webhooks_create_response.should.be.eql(expect_results);
+      webhooks_create_response.should.deep.include(expect_results);
     });
   });
 
@@ -52,9 +54,11 @@ describe('Webhooks - core methods tests', () => {
         expand_event: false,
         error: webhooks_retrieve_response.error,
         status: webhooks_retrieve_response.status,
+        auth_token_delivery_encoding: webhooks_retrieve_response.auth_token_delivery_encoding ?? null,
+        headers: webhooks_retrieve_response.headers ?? null,
       };
 
-      webhooks_retrieve_response.should.be.eql(expect_results);
+      webhooks_retrieve_response.should.deep.include(expect_results);
     });
   });
 

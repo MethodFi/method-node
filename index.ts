@@ -27,7 +27,7 @@ export {
   ReportStatuses,
 } from './src/resources/Report';
 export { ReportScheduleStatuses, ReportScheduleTypes } from './src/resources/ReportSchedule';
-export { WebhookTypes } from './src/resources/Webhook';
+export { WebhookTypes, WebhookAuthTokenDeliveryEncodings } from './src/resources/Webhook';
 export {
   constructWebhookEvent,
   computeWebhookSignature,

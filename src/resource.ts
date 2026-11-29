@@ -149,15 +149,17 @@ export default class Resource extends ExtensibleFunction {
           const target = response.data.data != null && typeof response.data.data === 'object'
             ? response.data.data
             : response.data;
-          Object.defineProperty(
-            target,
-            'last_response',
-            {
-              enumerable: false,
-              writable: false,
-              value: eventResponse,
-            },
-          );
+          if (!Object.prototype.hasOwnProperty.call(target, 'last_response')) {
+            Object.defineProperty(
+              target,
+              'last_response',
+              {
+                enumerable: false,
+                writable: false,
+                value: eventResponse,
+              },
+            );
+          }
         }
 
         return response;
@@ -170,7 +172,21 @@ export default class Resource extends ExtensibleFunction {
           );
         }
 
-        if (error.response && error.response.data && error.response.data.data) throw MethodError.generate(error.response.data.data.error);
+        let errData = error.response?.data;
+        if (errData && (Buffer.isBuffer(errData) || errData instanceof ArrayBuffer || ArrayBuffer.isView(errData))) {
+          try {
+            const buf = Buffer.isBuffer(errData)
+              ? errData
+              : ArrayBuffer.isView(errData)
+                ? Buffer.from(errData.buffer, errData.byteOffset, errData.byteLength)
+                : Buffer.from(errData);
+            errData = JSON.parse(buf.toString('utf8'));
+          } catch {
+            // Non-JSON binary error payload; fall through to rethrow original Axios error.
+          }
+        }
+
+        if (errData && errData.data && errData.data.error) throw MethodError.generate(errData.data.error);
         throw error;
       },
     );
@@ -336,8 +352,11 @@ export default class Resource extends ExtensibleFunction {
     return (await this.client.delete(path, _requestConfig)).data.data;
   }
 
-  protected async _download<Response>(id: string): Promise<Response> {
-    return (await this.client.get(`/${id}/download`)).data;
+  protected async _download<Response>(
+    id: string,
+    opts: { responseType?: 'arraybuffer' | 'text' | 'json' } = {},
+  ): Promise<Response> {
+    return (await this.client.get(`/${id}/download`, { responseType: opts.responseType })).data;
   }
 
   protected async _postWithId<Response, Data>(

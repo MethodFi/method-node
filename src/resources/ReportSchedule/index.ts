@@ -79,7 +79,7 @@ export default class ReportSchedule extends Resource {
    */
 
   async delete(rpt_sch_id: string, requestConfig?: IRequestConfig) {
-    return super._delete<IResponse<null>>(rpt_sch_id, requestConfig);
+    return super._delete<null>(rpt_sch_id, requestConfig);
   }
 };
 

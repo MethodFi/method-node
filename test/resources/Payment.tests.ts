@@ -20,7 +20,11 @@ describe('Payment public response statuses', () => {
 
     Object.keys(PaymentStatuses).sort().should.be.eql([
       'canceled',
+      'cashed',
+      'delivered',
       'failed',
+      'partial_reversal_processing',
+      'partially_reversed',
       'pending',
       'posted',
       'processing',
@@ -42,12 +46,18 @@ describe('Payment public response statuses', () => {
     ].sort());
 
     Object.keys(PaymentFundStatuses).sort().should.be.eql([
+      'cashed',
       'clearing',
       'failed',
+      'hold',
       'pending',
+      'pending_clearing',
+      'pending_consolidation',
       'posted',
       'requested',
       'sent',
+      'transmitted',
+      'transmitting',
       'unknown',
     ].sort());
   });

@@ -229,6 +229,8 @@ app.post('/webhook', express.raw({ type: 'application/json' }), (req, res) => {
       headers: req.headers,
       hmac_secret: process.env.METHOD_WEBHOOK_HMAC_SECRET,
       auth_token: process.env.METHOD_WEBHOOK_AUTH_TOKEN,
+      // Optional: set to 'none' if the webhook uses auth_token_delivery_encoding: 'none'
+      auth_token_delivery_encoding: 'base64',
     });
   } catch (error) {
     if (error instanceof MethodWebhookVerificationError) {
@@ -270,9 +272,9 @@ await method.reportSchedules.update(schedule.id, {
 const schedules = await method.reportSchedules.list();
 await method.reportSchedules.delete(schedule.id);
 
-// Retrieve and download Files
+// Retrieve and download Files (returns raw Buffer; call .toString('utf8') for JSON/XML)
 const file = await method.files.retrieve('file_jZWkPMhXPeYAn');
-const fileContents = await method.files.download('file_jZWkPMhXPeYAn');
+const fileBuffer = await method.files.download('file_jZWkPMhXPeYAn');
 
 // Create an Intent
 const intent = await method.intents.create({

@@ -47,7 +47,7 @@ export default class OpalToken extends Resource {
    */
 
   async deactivate(opal_token: string) {
-    return super._deleteWithHeaders<IResponse<null>>({
+    return super._deleteWithHeaders<null>({
       Authorization: `Bearer ${opal_token}`,
     });
   }

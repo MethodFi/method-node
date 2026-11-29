@@ -11,6 +11,7 @@ import {
   Environments,
   DEFAULT_METHOD_VERSION,
   SDK_VERSION,
+  MethodInvalidRequestError,
   AccountTypes,
   AccountStatuses,
   AccountConsentStatuses,
@@ -36,8 +37,10 @@ describe('SDK v3.2.0 - offline unit tests', () => {
   let baseURL: string;
   let client: Method;
   let requests: ICapturedRequest[] = [];
-  let nextResponseBody: string | object = { success: true, data: {}, message: null };
+  let nextResponseBody: string | Buffer | object = { success: true, data: {}, message: null };
   let nextContentType = 'application/json';
+  let nextStatusCode = 200;
+  let customHandler: ((req: http.IncomingMessage, res: http.ServerResponse, count: number) => boolean) | null = null;
 
   before((done) => {
     server = http.createServer((req, res) => {
@@ -50,12 +53,18 @@ describe('SDK v3.2.0 - offline unit tests', () => {
           headers: req.headers,
           body: Buffer.concat(chunks).toString('utf8'),
         });
+        if (customHandler && customHandler(req, res, requests.length)) {
+          return;
+        }
+        res.statusCode = nextStatusCode;
         res.setHeader('content-type', nextContentType);
-        res.end(
-          typeof nextResponseBody === 'string'
-            ? nextResponseBody
-            : JSON.stringify(nextResponseBody),
-        );
+        if (Buffer.isBuffer(nextResponseBody)) {
+          res.end(nextResponseBody);
+        } else if (typeof nextResponseBody === 'string') {
+          res.end(nextResponseBody);
+        } else {
+          res.end(JSON.stringify(nextResponseBody));
+        }
       });
     });
 
@@ -79,6 +88,8 @@ describe('SDK v3.2.0 - offline unit tests', () => {
     requests = [];
     nextResponseBody = { success: true, data: {}, message: null };
     nextContentType = 'application/json';
+    nextStatusCode = 200;
+    customHandler = null;
   });
 
   describe('versioning & configuration', () => {
@@ -118,16 +129,35 @@ describe('SDK v3.2.0 - offline unit tests', () => {
       })).to.throw('Invalid methodVersion');
     });
 
-    it('initializes axiosRetryConfig cleanly with axios 1.13.x', async () => {
+    it('retries a 503 -> 200 response cleanly with axiosRetryConfig without last_response crash', async () => {
+      customHandler = (_req, res, count) => {
+        if (count === 1) {
+          res.statusCode = 503;
+          res.setHeader('content-type', 'application/json');
+          res.end(JSON.stringify({ success: false, data: null, message: 'Service Unavailable' }));
+          return true;
+        }
+        res.statusCode = 200;
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify({ success: true, data: { id: 'file_retry_ok' }, message: null }));
+        return true;
+      };
+
       const retryClient = new Method({
         apiKey: 'sk_test_key',
         env: Environments.dev,
         baseURL,
-        axiosRetryConfig: { retries: 1 },
+        axiosRetryConfig: {
+          retries: 1,
+          retryCondition: () => true,
+          retryDelay: () => 0,
+        },
       });
 
-      await retryClient.ping();
-      expect(requests).to.have.length(1);
+      const res = await retryClient.files.retrieve('file_retry_ok');
+      expect(requests).to.have.length(2);
+      expect(res.id).to.equal('file_retry_ok');
+      expect(res.last_response.status).to.equal(200);
     });
   });
 
@@ -154,14 +184,56 @@ describe('SDK v3.2.0 - offline unit tests', () => {
       expect(file.type).to.equal('raw_credit_report');
     });
 
-    it('downloads raw file content via GET /files/:fileId/download', async () => {
-      nextContentType = 'application/xml';
-      nextResponseBody = '<CreditReport />';
+    it('downloads binary PDF bytes intact as a Buffer via GET /files/:fileId/download', async () => {
+      const pdfBytes = Buffer.from([
+        0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a,
+        0xff, 0xd8, 0x80, 0x00, 0xfe, 0x7f, 0x81, 0x90,
+      ]);
+      nextContentType = 'application/pdf';
+      nextResponseBody = pdfBytes;
 
-      const raw = await client.files.download<string>('file_jZWkPMhXPeYAn');
+      const downloaded = await client.files.download('file_pdf_123');
       expect(requests[0].method).to.equal('GET');
-      expect(requests[0].url).to.equal('/files/file_jZWkPMhXPeYAn/download');
-      expect(raw).to.equal('<CreditReport />');
+      expect(requests[0].url).to.equal('/files/file_pdf_123/download');
+      expect(Buffer.isBuffer(downloaded)).to.equal(true);
+      expect(downloaded.equals(pdfBytes)).to.equal(true);
+    });
+
+    it('downloads JSON and XML files as raw Buffer without auto-parsing', async () => {
+      nextContentType = 'application/json';
+      nextResponseBody = '{"credit_report":true}';
+
+      const downloaded = await client.files.download('file_json_123');
+      expect(Buffer.isBuffer(downloaded)).to.equal(true);
+      expect(downloaded.toString('utf8')).to.equal('{"credit_report":true}');
+    });
+
+    it('decodes binary error responses into typed MethodError on files.download()', async () => {
+      nextStatusCode = 404;
+      nextContentType = 'application/json';
+      nextResponseBody = {
+        success: false,
+        data: {
+          error: {
+            type: 'INVALID_REQUEST',
+            code: 404,
+            sub_type: 'RESOURCE_NOT_FOUND',
+            message: 'File not found.',
+          },
+        },
+        message: 'File not found.',
+      };
+
+      let caught: unknown;
+      try {
+        await client.files.download('file_missing');
+      } catch (err) {
+        caught = err;
+      }
+
+      expect(caught).to.be.instanceOf(MethodInvalidRequestError);
+      expect((caught as MethodInvalidRequestError).sub_type).to.equal('RESOURCE_NOT_FOUND');
+      expect((caught as MethodInvalidRequestError).message).to.equal('File not found.');
     });
   });
 
@@ -264,7 +336,7 @@ describe('SDK v3.2.0 - offline unit tests', () => {
         { idempotency_key: 'rs-upd-1' },
       );
       nextResponseBody = { success: true, data: null, message: null };
-      const deleted = await client.reportSchedules.delete('rpt_sch_1', { idempotency_key: 'rs-del-1' });
+      const deleted: null = await client.reportSchedules.delete('rpt_sch_1', { idempotency_key: 'rs-del-1' });
 
       expect(requests[0].method).to.equal('POST');
       expect(requests[0].url).to.equal('/report_schedules');
@@ -323,7 +395,8 @@ describe('SDK v3.2.0 - offline unit tests', () => {
       const otkn = 'otkn_test_bearer_123';
       await client.opal.token.retrieve(otkn);
       nextResponseBody = { success: true, data: null, message: null };
-      await client.opal.token.deactivate(otkn);
+      const deactivated: null = await client.opal.token.deactivate(otkn);
+      expect(deactivated).to.equal(null);
       nextResponseBody = { success: true, data: [], message: null };
       await client.opal.events.list(otkn);
 

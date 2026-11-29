@@ -19,18 +19,22 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
         with:
           submodules: true
+
+      - name: Setup node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
 
       - name: Install doppler
         run: |
           (curl -Ls https://cli.doppler.com/install.sh || wget -qO- https://cli.doppler.com/install.sh) | sudo sh
 
       - name: Install NPM packages
-        run: |
-          npm install
+        run: npm ci
 
-      - name: Excute mocha tests
+      - name: Execute mocha tests
         run: |
           doppler run -t ${{ secrets.TEST_DOPPLER_TOKEN }} npm run test

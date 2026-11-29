@@ -50,6 +50,7 @@ export const AccountProducts = {
   attribute: 'attribute',
   transactions: 'transactions',
   payment_instrument: 'payment_instrument',
+  preauth: 'preauth',
 } as const;
 
 export type TAccountProducts = keyof typeof AccountProducts;
@@ -83,6 +84,7 @@ export interface IAccountProductListResponse {
   attribute?: IAccountProduct;
   transaction?: IAccountProduct;
   payment_instrument?: IAccountProduct;
+  preauth?: IAccountProduct;
   'payment_instrument.card'?: IAccountProduct;
   'payment_instrument.inbound_achwire_payment'?: IAccountProduct;
   'payment_instrument.network_token'?: IAccountProduct;

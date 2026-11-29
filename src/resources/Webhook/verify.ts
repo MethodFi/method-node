@@ -1,10 +1,11 @@
 import crypto from 'crypto';
-import type { TWebhookTypes } from './types';
+import type { TWebhookAuthTokenDeliveryEncodings, TWebhookTypes } from './types';
 
 // https://docs.methodfi.com/reference/webhooks/overview#authentication
 export const WEBHOOK_SIGNATURE_HEADER = 'method-webhook-signature';
 export const WEBHOOK_TIMESTAMP_HEADER = 'method-webhook-timestamp';
 export const WEBHOOK_DELIVERY_ID_HEADER = 'method-webhook-delivery-id';
+export const WEBHOOK_CHANGE_ID_HEADER = 'method-webhook-change-id';
 export const DEFAULT_WEBHOOK_TOLERANCE_SECONDS = 300;
 
 export const WebhookVerificationErrorCodes = {
@@ -13,6 +14,7 @@ export const WebhookVerificationErrorCodes = {
   invalid_authorization: 'invalid_authorization',
   invalid_signature: 'invalid_signature',
   invalid_timestamp: 'invalid_timestamp',
+  invalid_tolerance: 'invalid_tolerance',
   timestamp_out_of_tolerance: 'timestamp_out_of_tolerance',
   invalid_payload: 'invalid_payload',
 } as const;
@@ -54,6 +56,8 @@ export interface IWebhookVerifyOpts {
   hmac_secret?: string;
   /** The `auth_token` the webhook was registered with. Verifies the `Authorization` header. */
   auth_token?: string;
+  /** Must match the webhook's `auth_token_delivery_encoding`. `'base64'` / `null` (default): base64(auth_token). `'none'`: raw auth_token. */
+  auth_token_delivery_encoding?: TWebhookAuthTokenDeliveryEncodings | null;
   /** Maximum age of `method-webhook-timestamp`, in seconds. Defaults to 300. Set to 0 to skip the check. */
   tolerance_seconds?: number;
   /** Current time in seconds, for testing. Defaults to `Date.now() / 1000`. */
@@ -65,6 +69,8 @@ export interface IWebhookEvent {
   payload: IWebhookEventPayload;
   /** `method-webhook-delivery-id`: stable across retries of the same delivery, use it to deduplicate. */
   delivery_id: string | null;
+  /** `method-webhook-change-id`: shared across endpoints and retries of a single change. */
+  change_id: string | null;
   /** `method-webhook-timestamp`, in seconds. */
   timestamp: number;
 }
@@ -121,10 +127,24 @@ export function constructWebhookEvent(opts: IWebhookVerifyOpts): IWebhookEvent {
   } = opts;
   const tolerance = opts.tolerance_seconds ?? DEFAULT_WEBHOOK_TOLERANCE_SECONDS;
 
+  if (typeof tolerance !== 'number' || !Number.isFinite(tolerance) || tolerance < 0) {
+    throw new MethodWebhookVerificationError(
+      WebhookVerificationErrorCodes.invalid_tolerance,
+      'tolerance_seconds must be a finite number >= 0 (0 disables the check).',
+    );
+  }
+
   if (!hmac_secret && !auth_token) {
     throw new MethodWebhookVerificationError(
       WebhookVerificationErrorCodes.missing_secret,
       'Provide the webhook hmac_secret and/or auth_token to verify a webhook.',
+    );
+  }
+
+  if (typeof payload !== 'string' && !Buffer.isBuffer(payload)) {
+    throw new MethodWebhookVerificationError(
+      WebhookVerificationErrorCodes.invalid_payload,
+      'payload must be the raw request body (string or Buffer), e.g. via express.raw({ type: "application/json" }). A parsed object cannot be verified.',
     );
   }
 
@@ -152,7 +172,9 @@ export function constructWebhookEvent(opts: IWebhookVerifyOpts): IWebhookEvent {
         'Missing Authorization header.',
       );
     }
-    const expected = Buffer.from(auth_token, 'utf8').toString('base64');
+    const expected = opts.auth_token_delivery_encoding === 'none'
+      ? auth_token
+      : Buffer.from(auth_token, 'utf8').toString('base64');
     if (!safeEqual(authorization.trim(), expected)) {
       throw new MethodWebhookVerificationError(
         WebhookVerificationErrorCodes.invalid_authorization,
@@ -209,6 +231,7 @@ export function constructWebhookEvent(opts: IWebhookVerifyOpts): IWebhookEvent {
   return {
     payload: parsed as IWebhookEventPayload,
     delivery_id: getHeader(headers, WEBHOOK_DELIVERY_ID_HEADER),
+    change_id: getHeader(headers, WEBHOOK_CHANGE_ID_HEADER),
     timestamp,
   };
 }

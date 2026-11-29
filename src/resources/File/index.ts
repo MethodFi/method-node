@@ -36,14 +36,18 @@ export default class File extends Resource {
   }
 
   /**
-   * Streams the File's raw contents directly.
+   * Streams the File's raw contents directly as a Buffer.
+   * Decode with `.toString('utf8')` for JSON or XML files.
    * https://docs.methodfi.com/reference/files/download
    *
    * @param file_id ID of the File (`file_...`)
-   * @returns Returns the File's contents.
+   * @returns Returns the File's raw bytes as a Buffer.
    */
 
-  async download<T = string | Buffer>(file_id: string) {
-    return super._download<T>(file_id);
+  async download(file_id: string): Promise<Buffer> {
+    const data = await super._download<ArrayBuffer | Buffer>(file_id, {
+      responseType: 'arraybuffer',
+    });
+    return Buffer.isBuffer(data) ? data : Buffer.from(data);
   }
 };

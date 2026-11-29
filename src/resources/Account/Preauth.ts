@@ -3,24 +3,30 @@ import Configuration, { IResponse } from '../../configuration';
 
 export const PreauthStatuses = {
   pending: 'pending',
+  in_progress: 'in_progress',
   completed: 'completed',
   failed: 'failed',
 } as const;
 
-export type TPreauthStatuses = keyof typeof PreauthStatuses;
+export type TPreauthStatuses = keyof typeof PreauthStatuses | (string & {});
 
 export const PreauthVerifiedOwnership = {
   match: 'match',
+  no_match: 'no_match',
+  fuzzy_match: 'fuzzy_match',
+  identity_not_found: 'identity_not_found',
+  unknown: 'unknown',
 } as const;
 
-export type TPreauthVerifiedOwnership = keyof typeof PreauthVerifiedOwnership;
+export type TPreauthVerifiedOwnership = keyof typeof PreauthVerifiedOwnership | (string & {});
 
 export const PreauthCardStandings = {
   active: 'active',
+  open: 'open',
   closed: 'closed',
 } as const;
 
-export type TPreauthCardStandings = keyof typeof PreauthCardStandings;
+export type TPreauthCardStandings = keyof typeof PreauthCardStandings | (string & {});
 
 export interface IPreauthPurchase {
   amount: number;

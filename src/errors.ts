@@ -20,11 +20,12 @@ export class MethodError extends Error {
   code: number;
 
   constructor(opts: MethodErrorOpts) {
-    super();
+    super(opts.message);
     this.type = opts.type;
     this.sub_type = opts.sub_type;
     this.message = opts.message;
     this.code = opts.code;
+    Object.setPrototypeOf(this, new.target.prototype);
   }
 
   static generate(opts: MethodErrorOpts): MethodError {

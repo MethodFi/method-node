@@ -36,6 +36,7 @@ function signedHeaders(
     'method-webhook-timestamp': String(NOW),
     'method-webhook-signature': docsSignature(PAYLOAD, NOW, HMAC_SECRET),
     'method-webhook-delivery-id': 'dlv_123',
+    'method-webhook-change-id': 'chg_456',
     authorization: Buffer.from(AUTH_TOKEN).toString('base64'),
     ...overrides,
   };
@@ -76,6 +77,7 @@ describe('Webhooks - signature verification', () => {
       entity: 'ent_qKNBB68bfHGNA',
     });
     expect(event.delivery_id).to.equal('dlv_123');
+    expect(event.change_id).to.equal('chg_456');
     expect(event.timestamp).to.equal(NOW);
   });
 
@@ -242,6 +244,75 @@ describe('Webhooks - signature verification', () => {
       {
         payload: primitiveJson,
         headers: signedHeaders({ 'method-webhook-signature': docsSignature(primitiveJson, NOW, HMAC_SECRET) }),
+        hmac_secret: HMAC_SECRET,
+        now: NOW,
+      },
+      WebhookVerificationErrorCodes.invalid_payload,
+    );
+  });
+
+  it('verifies with auth_token_delivery_encoding: "none" (raw Authorization token)', () => {
+    const event = constructWebhookEvent({
+      payload: PAYLOAD,
+      headers: signedHeaders({
+        'method-webhook-signature': undefined,
+        authorization: AUTH_TOKEN,
+      }),
+      auth_token: AUTH_TOKEN,
+      auth_token_delivery_encoding: 'none',
+      now: NOW,
+    });
+    expect(event.payload.op).to.equal('update');
+
+    // Base64-encoded Authorization must fail when encoding is 'none'
+    expectError(
+      {
+        payload: PAYLOAD,
+        headers: signedHeaders({ 'method-webhook-signature': undefined }),
+        auth_token: AUTH_TOKEN,
+        auth_token_delivery_encoding: 'none',
+        now: NOW,
+      },
+      WebhookVerificationErrorCodes.invalid_authorization,
+    );
+
+    // Raw Authorization must fail when encoding is default ('base64')
+    expectError(
+      {
+        payload: PAYLOAD,
+        headers: signedHeaders({
+          'method-webhook-signature': undefined,
+          authorization: AUTH_TOKEN,
+        }),
+        auth_token: AUTH_TOKEN,
+        now: NOW,
+      },
+      WebhookVerificationErrorCodes.invalid_authorization,
+    );
+  });
+
+  it('rejects invalid tolerance_seconds values (NaN, negative, Infinity) with MethodWebhookVerificationError', () => {
+    const base = { payload: PAYLOAD, headers: signedHeaders(), hmac_secret: HMAC_SECRET, now: NOW };
+    expectError({ ...base, tolerance_seconds: Number.NaN }, WebhookVerificationErrorCodes.invalid_tolerance);
+    expectError({ ...base, tolerance_seconds: -1 }, WebhookVerificationErrorCodes.invalid_tolerance);
+    expectError({ ...base, tolerance_seconds: Number.POSITIVE_INFINITY }, WebhookVerificationErrorCodes.invalid_tolerance);
+    expectError({ ...base, tolerance_seconds: Number.NEGATIVE_INFINITY }, WebhookVerificationErrorCodes.invalid_tolerance);
+  });
+
+  it('rejects non-string/non-Buffer payloads (e.g. parsed JSON objects) with invalid_payload instead of TypeError', () => {
+    expectError(
+      {
+        payload: JSON.parse(PAYLOAD) as any,
+        headers: signedHeaders(),
+        hmac_secret: HMAC_SECRET,
+        now: NOW,
+      },
+      WebhookVerificationErrorCodes.invalid_payload,
+    );
+    expectError(
+      {
+        payload: null as any,
+        headers: signedHeaders(),
         hmac_secret: HMAC_SECRET,
         now: NOW,
       },
