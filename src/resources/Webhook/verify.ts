@@ -203,6 +203,12 @@ export function constructWebhookEvent(opts: IWebhookVerifyOpts): IWebhookEvent {
   // Checked after the signature, so an unsigned or tampered request always fails as invalid_signature.
   if (tolerance > 0) {
     const now = opts.now ?? Date.now() / 1000;
+    if (typeof now !== 'number' || !Number.isFinite(now)) {
+      throw new MethodWebhookVerificationError(
+        WebhookVerificationErrorCodes.invalid_timestamp,
+        'Webhook verification clock override (now) must be a finite number.',
+      );
+    }
     if (Math.abs(now - timestamp) > tolerance) {
       throw new MethodWebhookVerificationError(
         WebhookVerificationErrorCodes.timestamp_out_of_tolerance,
