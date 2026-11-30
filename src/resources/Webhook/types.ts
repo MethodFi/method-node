@@ -200,6 +200,13 @@ export type TWebhookStatus = typeof WebhookStatus[keyof typeof WebhookStatus];
 
 export type TUpdateWebhookStatus = 'active' | 'disabled';
 
+export const WebhookAuthTokenDeliveryEncodings = {
+  base64: 'base64',
+  none: 'none',
+} as const;
+
+export type TWebhookAuthTokenDeliveryEncodings = keyof typeof WebhookAuthTokenDeliveryEncodings;
+
 export interface IWebhook {
   id: string;
   type: TWebhookTypes;
@@ -210,13 +217,17 @@ export interface IWebhook {
   expand_event: boolean;
   error: object | null;
   status: TWebhookStatus | null;
+  auth_token_delivery_encoding?: TWebhookAuthTokenDeliveryEncodings | null;
+  headers?: Record<string, string> | null;
 };
 
 export interface IWebhookCreateOpts {
   type: TWebhookTypes;
   url: string;
   auth_token?: string;
+  auth_token_delivery_encoding?: TWebhookAuthTokenDeliveryEncodings | null;
   hmac_secret?: string;
+  headers?: Record<string, string> | null;
   metadata?: {};
   expand_event?: boolean;
 };

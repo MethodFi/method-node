@@ -11,3 +11,6 @@ require('./resources/HealthCheck.tests');
 require('./resources/Metadata.tests');
 require('./resources/Event.tests');
 require('./resources/Opal.tests');
+require('./resources/WebhookVerification.tests');
+require('./resources/RequestConfig.tests');
+require('./resources/Unit.tests');

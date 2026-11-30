@@ -9,6 +9,7 @@ import AccountSensitive from './Sensitive';
 import AccountTransactions from './Transactions';
 import AccountSubscriptions from './Subscriptions';
 import AccountPaymentInstruments from './PaymentInstruments';
+import AccountPreauth from './Preauth';
 import AccountVerificationSession from './VerificationSessions';
 import AccountProducts from './Products';
 import type {
@@ -31,6 +32,7 @@ export class AccountSubResources {
   updates: AccountUpdates;
   attributes: AccountAttributes;
   paymentInstruments: AccountPaymentInstruments;
+  preauth: AccountPreauth;
   verificationSessions: AccountVerificationSession;
 
   constructor(acc_id: string, config: Configuration) {
@@ -44,6 +46,7 @@ export class AccountSubResources {
     this.updates = new AccountUpdates(config.addPath(acc_id));
     this.attributes = new AccountAttributes(config.addPath(acc_id));
     this.paymentInstruments = new AccountPaymentInstruments(config.addPath(acc_id));
+    this.preauth = new AccountPreauth(config.addPath(acc_id));
     this.verificationSessions = new AccountVerificationSession(config.addPath(acc_id));
   }
 };
@@ -100,7 +103,7 @@ export class Account extends Resource {
    */
 
   async create(data: IACHCreateOpts | ILiabilityCreateOpts, requestConfig?: IRequestConfig) {
-    return super._create<IResponse<IAccount>, IACHCreateOpts | ILiabilityCreateOpts>(data, requestConfig);
+    return super._create<IResponse<IAccount>, IACHCreateOpts | ILiabilityCreateOpts>(data, undefined, requestConfig);
   }
 
 
@@ -122,3 +125,4 @@ export class Account extends Resource {
 
 export default Account;
 export * from './types';
+export * from './Preauth';

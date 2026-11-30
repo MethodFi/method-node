@@ -5,6 +5,7 @@ import Configuration, {
   TResponseEventIdemStatuses,
 } from './configuration';
 import { MethodError } from './errors';
+import { SDK_VERSION } from './version';
 import { AccountSubResources } from './resources/Account';
 import { PaymentSubResources } from './resources/Payment';
 import { EntitySubResources } from './resources/Entity';
@@ -54,13 +55,14 @@ export default class Resource extends ExtensibleFunction {
       headers: {
         Authorization: `Bearer ${config.apiKey}`,
         'User-Agent': this.getDefaultUserAgent(),
-        'method-version': '2026-03-30',
+        'method-version': config.methodVersion,
       },
       httpsAgent: config.httpsAgent,
     });
 
     if (config.axiosRetryConfig) {
-      axios_retry(this.client, config.axiosRetryConfig);
+      const retryFn = typeof axios_retry === 'function' ? axios_retry : (axios_retry as any).default;
+      retryFn(this.client, config.axiosRetryConfig);
     }
 
     this.configureRequestInterceptors();
@@ -68,14 +70,7 @@ export default class Resource extends ExtensibleFunction {
   }
 
   private getDefaultUserAgent(): string {
-    // @ts-ignore
-    return `Method-Node/v${
-      require(// @ts-ignore
-        process.env.NODE_ENV === 'TEST'
-          ? '../../package.json'
-          : '../package.json',
-      ).version
-    }`;
+    return `Method-Node/v${SDK_VERSION}`;
   }
 
   private configureRequestInterceptors(): void {
@@ -150,16 +145,21 @@ export default class Resource extends ExtensibleFunction {
         const eventResponse = extractResponseEvent(response);
         if (this.config.onResponse) this.config.onResponse(eventResponse, response);
 
-        if (typeof response.data === 'object') {
-          Object.defineProperty(
-            response.data.data != null ? response.data.data : response.data,
-            'last_response',
-            {
-              enumerable: false,
-              writable: false,
-              value: eventResponse,
-            },
-          );
+        if (response.data !== null && typeof response.data === 'object') {
+          const target = response.data.data != null && typeof response.data.data === 'object'
+            ? response.data.data
+            : response.data;
+          if (!Object.prototype.hasOwnProperty.call(target, 'last_response')) {
+            Object.defineProperty(
+              target,
+              'last_response',
+              {
+                enumerable: false,
+                writable: false,
+                value: eventResponse,
+              },
+            );
+          }
         }
 
         return response;
@@ -172,7 +172,21 @@ export default class Resource extends ExtensibleFunction {
           );
         }
 
-        if (error.response && error.response.data && error.response.data.data) throw MethodError.generate(error.response.data.data.error);
+        let errData = error.response?.data;
+        if (errData && (Buffer.isBuffer(errData) || errData instanceof ArrayBuffer || ArrayBuffer.isView(errData))) {
+          try {
+            const buf = Buffer.isBuffer(errData)
+              ? errData
+              : ArrayBuffer.isView(errData)
+                ? Buffer.from(errData.buffer, errData.byteOffset, errData.byteLength)
+                : Buffer.from(errData);
+            errData = JSON.parse(buf.toString('utf8'));
+          } catch {
+            // Non-JSON binary error payload; fall through to rethrow original Axios error.
+          }
+        }
+
+        if (errData && errData.data && errData.data.error) throw MethodError.generate(errData.data.error);
         throw error;
       },
     );
@@ -274,6 +288,12 @@ export default class Resource extends ExtensibleFunction {
     return (await this.client.put('', data, _requestConfig)).data.data;
   }
 
+  protected async _getWithHeaders<Response>(
+    headers: Record<string, string>,
+  ): Promise<Response> {
+    return (await this.client.get('', { headers })).data.data;
+  }
+
   protected async _updateWithSubPath<Response, Data>(
     path: string,
     data: Data,
@@ -286,7 +306,7 @@ export default class Resource extends ExtensibleFunction {
       };
     }
 
-    return (await this.client.put(path, data)).data.data;
+    return (await this.client.put(path, data, _requestConfig)).data.data;
   }
 
   protected async _patchWithId<Response, Data>(
@@ -303,26 +323,54 @@ export default class Resource extends ExtensibleFunction {
     return (await this.client.patch(`/${id}`, data, _requestConfig)).data.data;
   }
 
-  protected async _delete<Response>(id: string): Promise<Response> {
-    return (await this.client.delete(`/${id}`)).data.data;
+  protected async _delete<Response>(id: string, requestConfig: IRequestConfig = {}): Promise<Response> {
+    const _requestConfig = { headers: {} };
+    if (requestConfig.idempotency_key) {
+      _requestConfig.headers = {
+        'Idempotency-Key': requestConfig.idempotency_key,
+      };
+    }
+    return (await this.client.delete(`/${id}`, _requestConfig)).data.data;
+  }
+
+  protected async _deleteWithHeaders<Response>(
+    headers: Record<string, string>,
+  ): Promise<Response> {
+    return (await this.client.delete('', { headers })).data.data;
   }
 
   protected async _deleteWithSubPath<Response>(
     path: string,
     requestConfig: IRequestConfig = {},
   ): Promise<Response> {
-    return (await this.client.delete(path)).data.data;
+    const _requestConfig = { headers: {} };
+    if (requestConfig.idempotency_key) {
+      _requestConfig.headers = {
+        'Idempotency-Key': requestConfig.idempotency_key,
+      };
+    }
+    return (await this.client.delete(path, _requestConfig)).data.data;
   }
 
-  protected async _download<Response>(id: string): Promise<Response> {
-    return (await this.client.get(`/${id}/download`)).data;
+  protected async _download<Response>(
+    id: string,
+    opts: { responseType?: 'arraybuffer' | 'text' | 'json' } = {},
+  ): Promise<Response> {
+    return (await this.client.get(`/${id}/download`, { responseType: opts.responseType })).data;
   }
 
   protected async _postWithId<Response, Data>(
     id: string,
     data: Data,
+    requestConfig: IRequestConfig = {},
   ): Promise<Response> {
-    return (await this.client.post(`/${id}`, data)).data.data;
+    const _requestConfig = { headers: {} };
+    if (requestConfig.idempotency_key) {
+      _requestConfig.headers = {
+        'Idempotency-Key': requestConfig.idempotency_key,
+      };
+    }
+    return (await this.client.post(`/${id}`, data, _requestConfig)).data.data;
   }
 }
 

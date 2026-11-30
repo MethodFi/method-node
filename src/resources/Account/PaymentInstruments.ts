@@ -1,6 +1,10 @@
-import Resource, { IResourceListOpts } from '../../resource';
+import Resource, { IRequestConfig, IResourceListOpts } from '../../resource';
 import Configuration, { IResponse } from '../../configuration';
-import type { IAccountPaymentInstrument, IPaymentInstrumentCreateOpts } from './types';
+import type {
+  IAccountPaymentInstrument,
+  IPaymentInstrumentCreateOpts,
+  IPaymentInstrumentUpdateOpts,
+} from './types';
 
 export default class AccountPaymentInstruments extends Resource {
   constructor(config: Configuration) {
@@ -37,11 +41,37 @@ export default class AccountPaymentInstruments extends Resource {
    * @returns Returns an Account’s Payment Instrument object.
    */
 
-  async create(data: IPaymentInstrumentCreateOpts) {
-    return super._create<IResponse<IAccountPaymentInstrument>, IPaymentInstrumentCreateOpts>(data);
+  async create(data: IPaymentInstrumentCreateOpts, requestConfig?: IRequestConfig) {
+    return super._create<IResponse<IAccountPaymentInstrument>, IPaymentInstrumentCreateOpts>(
+      data,
+      undefined,
+      requestConfig,
+    );
   }
 
-  async delete(pmt_inst_id: string) {
-    return super._delete<IResponse<IAccountPaymentInstrument>>(pmt_inst_id);
+  /**
+   * Updates the reversal Account for a completed Payment Instrument of type `inbound_achwire_payment`.
+   * https://docs.methodfi.com/reference/accounts/payment-instruments/update
+   *
+   * @param pmt_inst_id ID of the Payment Instrument
+   * @param data IPaymentInstrumentUpdateOpts
+   * @param requestConfig Idempotency key: { idempotency_key: string }
+   * @returns Returns the updated Payment Instrument object.
+   */
+
+  async update(
+    pmt_inst_id: string,
+    data: IPaymentInstrumentUpdateOpts,
+    requestConfig?: IRequestConfig,
+  ) {
+    return super._updateWithId<IResponse<IAccountPaymentInstrument>, IPaymentInstrumentUpdateOpts>(
+      pmt_inst_id,
+      data,
+      requestConfig,
+    );
+  }
+
+  async delete(pmt_inst_id: string, requestConfig?: IRequestConfig) {
+    return super._delete<IResponse<IAccountPaymentInstrument>>(pmt_inst_id, requestConfig);
   }
 };

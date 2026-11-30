@@ -6,27 +6,42 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
 
       - name: Setup node
-        uses: actions/setup-node@v2
+        uses: actions/setup-node@v4
         with:
-          node-version: '14.x'
+          node-version: '22.x'
           registry-url: 'https://registry.npmjs.org'
 
       - name: Install NPM packages
-        run: |
-          npm install
+        run: npm ci
 
-      - name: Run build.
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Run build
+        run: npm run build
+
+      - name: Run unit tests
+        run: npm run test:unit
+
+      - name: Verify ESM and CJS exports
         run: |
-          npm run build
+          test -f dist/index.js
+          test -f dist/index.mjs
+          test -f dist/index.d.ts
+          test ! -f dist/index.ts.mjs
+          node --input-type=module -e "import { Method, Environments } from './dist/index.mjs'; new Method({ apiKey: 'sk_test', env: Environments.dev });"
+          node -e "const { Method, Environments } = require('./dist/index.js'); new Method({ apiKey: 'sk_test', env: Environments.dev });"
+
+      - name: Verify tag matches package version
+        run: test "${GITHUB_REF_NAME#v}" = "$(node -p "require('./package.json').version")"
 
       - name: NPM pack
-        run: |
-          npm pack
+        run: npm pack --dry-run
 
-      - name: Public to NPM
+      - name: Publish to NPM
         run: npm publish --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
